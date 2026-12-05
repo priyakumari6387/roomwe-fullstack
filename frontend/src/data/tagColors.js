@@ -1,0 +1,20 @@
+// Tailwind colour classes for lifestyle tags
+export const lifestyleTagColors = {
+  "Night Owl":       "bg-indigo-100 text-indigo-700",
+  "Early Bird":      "bg-amber-100 text-amber-700",
+  "Clean":           "bg-green-100 text-green-700",
+  "Very Clean":      "bg-green-100 text-green-700",
+  "Social":          "bg-pink-100 text-pink-700",
+  "Quiet":           "bg-slate-100 text-slate-600",
+  "Bookworm":        "bg-blue-100 text-blue-700",
+  "Gamer":           "bg-purple-100 text-purple-700",
+  "Gym Enthusiast":  "bg-orange-100 text-orange-700",
+  "Sporty":          "bg-orange-100 text-orange-700",
+  "Non-Smoker":      "bg-emerald-100 text-emerald-700",
+  "Foodie":          "bg-yellow-100 text-yellow-700",
+  "Creative":        "bg-rose-100 text-rose-700",
+  "Entrepreneur":    "bg-cyan-100 text-cyan-700",
+  "Music Lover":     "bg-violet-100 text-violet-700",
+  "Pet Friendly":    "bg-lime-100 text-lime-700",
+  "Friendly":        "bg-teal-100 text-teal-700",
+};

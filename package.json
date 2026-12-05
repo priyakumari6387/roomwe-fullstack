@@ -1,0 +1,21 @@
+{
+  "name": "roomwe-fullstack",
+  "version": "1.0.0",
+  "private": true,
+  "description": "RoomWe – student roommate matching & hostel finder (React frontend + Express/Prisma backend)",
+  "scripts": {
+    "install:all": "npm install --prefix backend && npm install --prefix frontend && npm install",
+    "db:push": "npm --prefix backend run db:push",
+    "seed": "npm --prefix backend run seed",
+    "setup": "npm run install:all && npm run db:push && npm run seed",
+    "dev:backend": "npm --prefix backend run dev",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "dev": "concurrently -n backend,frontend -c blue,magenta \"npm run dev:backend\" \"npm run dev:frontend\"",
+    "build": "npm --prefix frontend run build",
+    "start": "npm --prefix backend start",
+    "test": "npm --prefix backend test"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0"
+  }
+}

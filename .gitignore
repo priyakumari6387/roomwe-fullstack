@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.env.local
+ml-service/venv/
+__pycache__/
+backend/public/uploads/profiles/*
+!backend/public/uploads/profiles/.gitkeep
+backend/public/uploads/hostels/*
+!backend/public/uploads/hostels/.gitkeep
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example

@@ -1,0 +1,286 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  password  String
+  role      Role     @default(STUDENT) // STUDENT, HOSTEL_OWNER, ADMIN
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  studentProfile StudentProfile?
+  studentPreference StudentPreference?
+  hostels Hostel[] // If role is HOSTEL_OWNER
+
+  matchRequestsSent MatchRequest[] @relation("Sender")
+  matchRequestsReceived MatchRequest[] @relation("Receiver")
+  
+  matches1 Match[] @relation("User1")
+  matches2 Match[] @relation("User2")
+
+  messages Message[]
+  notifications Notification[]
+  reviews Review[]
+  
+  @@index([email])
+}
+
+enum Role {
+  STUDENT
+  HOSTEL_OWNER
+  ADMIN
+}
+
+model StudentProfile {
+  id          String   @id @default(uuid())
+  userId      String   @unique
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  name        String
+  age         Int?
+  gender      String?
+  college     String?
+  course      String?
+  branch      String?
+  year        String?
+  semester    String?
+  hometown    String?
+  city        String?
+  state       String?
+  photo       String?
+  goals       String?
+  talents     String?
+  domainSkills String?
+  
+  studentInterests StudentInterest[]
+
+  @@index([college])
+  @@index([city])
+  @@index([state])
+}
+
+model StudentPreference {
+  id          String   @id @default(uuid())
+  userId      String   @unique
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  food        String? // vegetarian, non-vegetarian, no-preference
+  sleep       String? // early-sleeper, night-owl, flexible
+  lifestyle   String? // quiet, social, balanced
+  cleanliness String? // high, medium, flexible
+  noise       String? // low, medium, flexible
+  roomType    String? // single, double, triple
+  budgetMin   Int?
+  budgetMax   Int?
+  state       String?
+  city        String?
+  area        String?
+  floor       String? // preferred floor, any floor
+
+  @@index([roomType])
+  @@index([budgetMin, budgetMax])
+  @@index([state, city, area])
+}
+
+model Interest {
+  id   String @id @default(uuid())
+  name String @unique // singing, dancing, coding, etc.
+
+  studentInterests StudentInterest[]
+}
+
+model StudentInterest {
+  studentId  String
+  interestId String
+
+  student  StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  interest Interest       @relation(fields: [interestId], references: [id], onDelete: Cascade)
+
+  @@id([studentId, interestId])
+}
+
+model Hostel {
+  id              String   @id @default(uuid())
+  ownerId         String
+  owner           User     @relation(fields: [ownerId], references: [id])
+  
+  name            String
+  description     String?
+  address         String
+  city            String
+  state           String
+  latitude        Float?
+  longitude       Float?
+  rent            Int?
+  securityDeposit Int?
+  foodAvailability Boolean @default(false)
+  rules           String?
+  rating          Float    @default(0)
+  status          String   @default("ACTIVE") // ACTIVE, INACTIVE
+
+  // Display fields used by the frontend (all optional)
+  type            String?  // PG, Hostel
+  gender          String?  // Male, Female, Co-ed
+  locality        String?
+  nearestCollege  String?
+  distance        String?
+  images          String[] @default([])
+  ownerName       String?
+  ownerPhone      String?
+  verified        Boolean  @default(false)
+  featured        Boolean  @default(false)
+
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  rooms           Room[]
+  amenities       HostelAmenity[]
+  reviews         Review[]
+
+  @@index([city])
+  @@index([state])
+  @@index([latitude, longitude])
+}
+
+model Amenity {
+  id   String @id @default(uuid())
+  name String @unique // Wi-Fi, AC, Parking, etc.
+
+  hostelAmenities HostelAmenity[]
+}
+
+model HostelAmenity {
+  hostelId  String
+  amenityId String
+
+  hostel  Hostel  @relation(fields: [hostelId], references: [id], onDelete: Cascade)
+  amenity Amenity @relation(fields: [amenityId], references: [id], onDelete: Cascade)
+
+  @@id([hostelId, amenityId])
+}
+
+model Room {
+  id            String  @id @default(uuid())
+  hostelId      String
+  hostel        Hostel  @relation(fields: [hostelId], references: [id], onDelete: Cascade)
+  
+  roomNumber    String
+  roomType      String  // single, double, triple
+  price         Int
+  floor         Int?
+  totalBeds     Int
+  availableBeds Int
+  bathroom      String?
+  facilities    String?
+  status        String  @default("AVAILABLE")
+
+  @@index([hostelId])
+  @@index([roomType])
+  @@index([floor])
+  @@index([price])
+  @@index([availableBeds])
+}
+
+model Match {
+  id      String @id @default(uuid())
+  user1Id String
+  user2Id String
+  user1   User   @relation("User1", fields: [user1Id], references: [id])
+  user2   User   @relation("User2", fields: [user2Id], references: [id])
+  
+  score   Float
+  status  String @default("ACTIVE") // ACTIVE, UNMATCHED
+  createdAt DateTime @default(now())
+
+  conversation Conversation?
+
+  @@index([user1Id, user2Id])
+  @@index([score])
+  @@index([status])
+}
+
+model MatchRequest {
+  id         String @id @default(uuid())
+  senderId   String
+  receiverId String
+  sender     User   @relation("Sender", fields: [senderId], references: [id])
+  receiver   User   @relation("Receiver", fields: [receiverId], references: [id])
+  
+  status     String @default("PENDING") // PENDING, ACCEPTED, REJECTED
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([senderId, receiverId])
+  @@index([status])
+}
+
+model Conversation {
+  id        String   @id @default(uuid())
+  matchId   String   @unique
+  match     Match    @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  messages  Message[]
+}
+
+model Message {
+  id             String       @id @default(uuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  senderId       String
+  sender         User         @relation(fields: [senderId], references: [id])
+  content        String
+  isRead         Boolean      @default(false)
+  createdAt      DateTime     @default(now())
+
+  @@index([conversationId])
+  @@index([createdAt])
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String   // match_request, message, system
+  content   String
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([isRead])
+}
+
+model Review {
+  id        String   @id @default(uuid())
+  userId    String
+  hostelId  String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  hostel    Hostel   @relation(fields: [hostelId], references: [id], onDelete: Cascade)
+  rating    Float
+  comment   String?
+  createdAt DateTime @default(now())
+
+  @@index([hostelId])
+  @@index([userId])
+}
+
+model AnalyticsEvent {
+  id        String   @id @default(uuid())
+  eventType String   // user_registered, hostel_searched
+  data      Json?
+  createdAt DateTime @default(now())
+
+  @@index([eventType])
+  @@index([createdAt])
+}
