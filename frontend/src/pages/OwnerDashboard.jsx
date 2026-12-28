@@ -7,6 +7,7 @@ import {
 import DashboardLayout from '../components/layout/DashboardLayout';
 import Modal from '../components/ui/Modal';
 import useAsync from '../hooks/useAsync';
+import { useAuth } from '../context/AuthContext';
 import { hostelService, errMsg } from '../services/api';
 
 const FACILITY_OPTIONS = [
@@ -50,12 +51,14 @@ const EMPTY_FORM = () => ({
 
 export default function OwnerDashboard() {
   const location = useLocation();
+  const { user, profile } = useAuth();
+  const defaultOwnerName = user?.name || profile?.name || '';
   const { data, loading, error, reload } = useAsync(async () => (await hostelService.mine()).data || [], []);
   const myHostels = data || [];
 
   const [showForm, setShowForm] = useState(Boolean(location.state?.welcome));
   const [editingId, setEditingId] = useState(null);
-  const [form, setForm] = useState(EMPTY_FORM);
+  const [form, setForm] = useState(() => ({ ...EMPTY_FORM(), ownerName: defaultOwnerName }));
   const [customFacility, setCustomFacility] = useState('');
   const [imageUrlInput, setImageUrlInput] = useState('');
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
@@ -63,8 +66,9 @@ export default function OwnerDashboard() {
   const [formError, setFormError] = useState('');
   const [toast, setToast] = useState('');
 
-  // Quick Add Room modal for an existing property
+  // Quick Add / Edit Room modal for an existing property
   const [roomModalHostel, setRoomModalHostel] = useState(null);
+  const [editingRoomId, setEditingRoomId] = useState(null);
   const [newRoom, setNewRoom] = useState(EMPTY_ROOM);
   const [roomBusy, setRoomBusy] = useState(false);
 
@@ -129,7 +133,7 @@ export default function OwnerDashboard() {
 
   const openCreate = () => {
     setEditingId(null);
-    setForm(EMPTY_FORM());
+    setForm({ ...EMPTY_FORM(), ownerName: defaultOwnerName });
     setFormError('');
     setShowForm(true);
   };
@@ -241,20 +245,27 @@ export default function OwnerDashboard() {
     e.preventDefault();
     if (!roomModalHostel) return;
     setRoomBusy(true);
+    const roomPayload = {
+      roomNumber: newRoom.roomNumber.trim(),
+      roomType: newRoom.roomType,
+      price: Number(newRoom.price),
+      floor: newRoom.floor !== '' ? Number(newRoom.floor) : 0,
+      totalBeds: Number(newRoom.totalBeds),
+      availableBeds: Number(newRoom.availableBeds),
+      bathroom: newRoom.bathroom,
+      facilities: newRoom.facilities.trim() || undefined,
+    };
     try {
-      await hostelService.addRoom(roomModalHostel.id, {
-        roomNumber: newRoom.roomNumber.trim(),
-        roomType: newRoom.roomType,
-        price: Number(newRoom.price),
-        floor: newRoom.floor !== '' ? Number(newRoom.floor) : 0,
-        totalBeds: Number(newRoom.totalBeds),
-        availableBeds: Number(newRoom.availableBeds),
-        bathroom: newRoom.bathroom,
-        facilities: newRoom.facilities.trim() || undefined,
-      });
+      if (editingRoomId) {
+        await hostelService.updateRoom(roomModalHostel.id, editingRoomId, roomPayload);
+        showToast('Room updated!');
+      } else {
+        await hostelService.addRoom(roomModalHostel.id, roomPayload);
+        showToast('Room added!');
+      }
       setRoomModalHostel(null);
+      setEditingRoomId(null);
       setNewRoom(EMPTY_ROOM());
-      showToast('Room added!');
       await reload();
     } catch (err) {
       showToast(errMsg(err));
@@ -684,7 +695,7 @@ export default function OwnerDashboard() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => { setRoomModalHostel(h); setNewRoom(EMPTY_ROOM()); }}
+                        onClick={() => { setEditingRoomId(null); setRoomModalHostel(h); setNewRoom(EMPTY_ROOM()); }}
                         className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-secondary text-primary text-xs font-bold hover:bg-primary hover:text-white transition-colors"
                       >
                         <Plus className="w-3.5 h-3.5" /> Add Room
@@ -734,7 +745,27 @@ export default function OwnerDashboard() {
                               <td className="px-3 py-2 font-bold text-primary"><span className="inline-flex items-center"><IndianRupee className="w-3 h-3" />{r.price.toLocaleString()}</span></td>
                               <td className="px-3 py-2">{r.availableBeds} / {r.totalBeds}</td>
                               <td className="px-3 py-2 capitalize">{r.bathroom || 'common'}</td>
-                              <td className="px-3 py-2 text-right">
+                              <td className="px-3 py-2 text-right space-x-3">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingRoomId(r.id);
+                                    setRoomModalHostel(h);
+                                    setNewRoom({
+                                      roomNumber: r.roomNumber || '',
+                                      roomType: r.roomType || 'double',
+                                      price: String(r.price ?? ''),
+                                      floor: String(r.floor ?? 0),
+                                      totalBeds: String(r.totalBeds ?? 1),
+                                      availableBeds: String(r.availableBeds ?? 0),
+                                      bathroom: r.bathroom || 'common',
+                                      facilities: r.facilities || '',
+                                    });
+                                  }}
+                                  className="text-primary hover:underline font-medium"
+                                >
+                                  Edit
+                                </button>
                                 <button
                                   type="button"
                                   onClick={() => handleDeleteRoom(h.id, r.id)}
@@ -758,11 +789,11 @@ export default function OwnerDashboard() {
         </div>
       </div>
 
-      {/* Add Room Modal */}
+      {/* Add / Edit Room Modal */}
       <Modal
         isOpen={Boolean(roomModalHostel)}
-        onClose={() => setRoomModalHostel(null)}
-        title={`Add Room — ${roomModalHostel?.name || ''}`}
+        onClose={() => { setRoomModalHostel(null); setEditingRoomId(null); }}
+        title={`${editingRoomId ? 'Edit Room' : 'Add Room'} — ${roomModalHostel?.name || ''}`}
         size="sm"
       >
         <form onSubmit={handleAddRoomSubmit} className="space-y-3">
@@ -811,11 +842,11 @@ export default function OwnerDashboard() {
             </select>
           </div>
           <div className="flex gap-2 pt-2">
-            <button type="button" onClick={() => setRoomModalHostel(null)} className="flex-1 py-2.5 rounded-xl border border-gray-200 text-xs font-semibold text-gray-600">
+            <button type="button" onClick={() => { setRoomModalHostel(null); setEditingRoomId(null); }} className="flex-1 py-2.5 rounded-xl border border-gray-200 text-xs font-semibold text-gray-600">
               Cancel
             </button>
             <button type="submit" disabled={roomBusy} className="flex-1 py-2.5 rounded-xl bg-primary text-white text-xs font-bold hover:bg-primary-600 disabled:opacity-60">
-              {roomBusy ? 'Adding…' : 'Add Room'}
+              {roomBusy ? 'Saving…' : editingRoomId ? 'Save Room' : 'Add Room'}
             </button>
           </div>
         </form>

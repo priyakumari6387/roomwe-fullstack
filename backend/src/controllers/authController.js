@@ -8,14 +8,18 @@ const { recordEvent } = require('../analytics/analyticsService');
 // @access  Public
 const registerUser = async (req, res, next) => {
   try {
-    const { email, password, role, name } = req.body;
+    const { password, role, name } = req.body;
+    const email = String(req.body.email || '').trim().toLowerCase();
 
-    const userExists = await prisma.user.findUnique({
-      where: { email },
+    const userExists = await prisma.user.findFirst({
+      where: { email: { equals: email, mode: 'insensitive' } },
     });
 
     if (userExists) {
-      return res.status(400).json({ success: false, message: 'User already exists' });
+      return res.status(400).json({
+        success: false,
+        message: 'User already exists',
+      });
     }
 
     const salt = await bcrypt.genSalt(10);
@@ -23,6 +27,7 @@ const registerUser = async (req, res, next) => {
 
     const user = await prisma.user.create({
       data: {
+        name: name ? String(name).trim() : null,
         email,
         password: hashedPassword,
         role: role || 'STUDENT',
@@ -34,7 +39,7 @@ const registerUser = async (req, res, next) => {
        await prisma.studentProfile.create({
           data: {
             userId: user.id,
-            name: name,
+            name: String(name).trim(),
           }
        });
     }
@@ -47,12 +52,19 @@ const registerUser = async (req, res, next) => {
       message: 'User registered successfully',
       data: {
         id: user.id,
+        name: user.name,
         email: user.email,
         role: user.role,
         token: generateToken(user.id),
       },
     });
   } catch (error) {
+    if (error.code === 'P2002') {
+      return res.status(400).json({
+        success: false,
+        message: 'This email is already registered. Only one account per email is allowed — please log in instead.',
+      });
+    }
     next(error);
   }
 };
@@ -62,10 +74,11 @@ const registerUser = async (req, res, next) => {
 // @access  Public
 const loginUser = async (req, res, next) => {
   try {
-    const { email, password } = req.body;
+    const { password } = req.body;
+    const email = String(req.body.email || '').trim().toLowerCase();
 
-    const user = await prisma.user.findUnique({
-      where: { email },
+    const user = await prisma.user.findFirst({
+      where: { email: { equals: email, mode: 'insensitive' } },
     });
 
     if (user && (await bcrypt.compare(password, user.password))) {
@@ -77,6 +90,7 @@ const loginUser = async (req, res, next) => {
         message: 'Login successful',
         data: {
           id: user.id,
+          name: user.name,
           email: user.email,
           role: user.role,
           token: generateToken(user.id),
@@ -114,6 +128,7 @@ const getMe = async (req, res, next) => {
       where: { id: req.user.id },
       select: {
         id: true,
+        name: true,
         email: true,
         role: true,
         createdAt: true,

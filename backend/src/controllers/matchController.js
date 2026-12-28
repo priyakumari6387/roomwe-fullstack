@@ -57,7 +57,42 @@ const getRecommendations = async (req, res, next) => {
     });
 
     if (!studentUser.studentProfile || !studentUser.studentPreference) {
-      return res.status(400).json({ success: false, message: 'Incomplete profile or preferences. Please complete them first.' });
+      if (!includeAll) {
+        return res.status(400).json({ success: false, message: 'Incomplete profile or preferences. Please complete them first.' });
+      }
+      const others = await prisma.user.findMany({
+        where: {
+          id: { not: req.user.id },
+          role: 'STUDENT',
+          studentProfile: { isNot: null },
+        },
+        include: {
+          studentProfile: {
+            include: { studentInterests: { include: { interest: true } } },
+          },
+          studentPreference: true,
+        },
+      });
+      const list = others.map((c) => ({
+        studentId: c.id,
+        compatibilityScore: 0,
+        hardFilterPassed: false,
+        profileIncomplete: !c.studentPreference,
+        isMlScored: false,
+        breakdown: {},
+        matchedReasons: [],
+        mismatchReasons: ['Complete your own profile & room preferences to see AI Match %'],
+        candidate: { ...c.studentProfile, preferences: c.studentPreference || null },
+      }));
+      return res.json({
+        success: true,
+        needsOwnPreferences: true,
+        count: list.length,
+        total: list.length,
+        page: 1,
+        pages: 1,
+        data: list,
+      });
     }
 
     const { studentPreference: studentPref, studentProfile } = studentUser;

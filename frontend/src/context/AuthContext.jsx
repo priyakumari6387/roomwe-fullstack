@@ -15,7 +15,7 @@ export function AuthProvider({ children }) {
     if (u.role !== 'STUDENT') {
       return {
         id: u.id,
-        name: u.email ? u.email.split('@')[0] : 'Landlord',
+        name: u.name || (u.email ? u.email.split('@')[0] : 'Landlord'),
         email: u.email || '',
         photo: null,
         role: u.role,
@@ -35,7 +35,7 @@ export function AuthProvider({ children }) {
       const u = res.data;
       const p = await fetchProfile(u);
       setProfile(p);
-      setUser({ id: u.id, email: u.email, role: u.role, createdAt: u.createdAt });
+      setUser({ id: u.id, name: u.name, email: u.email, role: u.role, createdAt: u.createdAt });
     } catch {
       setToken(null);
       setUser(null);
@@ -53,7 +53,7 @@ export function AuthProvider({ children }) {
     const u = res.data;
     const p = await fetchProfile(u);
     setProfile(p);
-    setUser({ id: u.id, email: u.email, role: u.role, createdAt: u.createdAt });
+    setUser({ id: u.id, name: u.name, email: u.email, role: u.role, createdAt: u.createdAt });
     return u;
   }, [fetchProfile]);
 

@@ -117,6 +117,8 @@ export function toRoommate(rec) {
     lastActive: 'Recently',
     hardFilterPassed: rec.hardFilterPassed !== false,
     profileIncomplete: Boolean(rec.profileIncomplete),
+    isMlScored: Boolean(rec.isMlScored),
+    breakdown: rec.breakdown || {},
     matchedReasons: rec.matchedReasons || [],
     mismatchReasons: rec.mismatchReasons || [],
   };
@@ -155,6 +157,8 @@ export function toProfile(student = {}, prefs = null, user = {}) {
     city: student.city || pr.city || '',
     bio: student.goals || '',
     budget: { min: pr.budgetMin ?? '', max: pr.budgetMax ?? '' },
+    area: pr.area || '',
+    floor: pr.floor || '',
     location: student.city || pr.city || '',
     tags: buildTags(pr),
     interests: (student.interests || []).map(cap),
@@ -194,6 +198,8 @@ export function fromProfile(d) {
     budgetMin: num(d.budget?.min),
     budgetMax: num(d.budget?.max),
     city: d.city || undefined,
+    area: d.area?.trim() || undefined,
+    floor: d.floor || undefined,
   };
   return { profile, prefs };
 }

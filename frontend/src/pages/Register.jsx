@@ -78,7 +78,12 @@ export default function Register() {
         navigate('/profile', { replace: true, state: { welcome: true } });
       }
     } catch (err) {
-      setApiError(errMsg(err));
+      const msg = errMsg(err);
+      if (err?.response?.status === 400 && /already exists/i.test(msg)) {
+        setApiError('This email is already registered. Only one account per email is allowed — please log in instead.');
+      } else {
+        setApiError(msg);
+      }
       setLoading(false);
     }
   };

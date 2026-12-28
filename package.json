@@ -10,6 +10,7 @@
     "setup": "npm run install:all && npm run db:push && npm run seed",
     "dev:backend": "npm --prefix backend run dev",
     "dev:frontend": "npm --prefix frontend run dev",
+    "dev:ml": "python3 -m uvicorn main:app --app-dir ml-service --port 8000",
     "dev": "concurrently -n backend,frontend -c blue,magenta \"npm run dev:backend\" \"npm run dev:frontend\"",
     "build": "npm --prefix frontend run build",
     "start": "npm --prefix backend start",

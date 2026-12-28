@@ -15,7 +15,7 @@ import { useSavedHostels } from '../utils/savedHostels';
 async function loadDashboard() {
   const safe = (p, fallback) => p.catch(() => fallback);
   const [hostels, recs, requests, conversations, notes] = await Promise.all([
-    safe(hostelService.list({ limit: 10 }), { data: [] }),
+    safe(hostelService.list({ limit: 20 }), { data: [] }),
     safe(matchService.recommendations({ limit: 20, includeAll: true }), { data: [], total: 0 }),
     safe(matchService.all(), { data: { incoming: [], outgoing: [] } }),
     safe(chatService.conversations(), { data: [] }),
@@ -149,7 +149,7 @@ export default function Dashboard() {
           </div>
           {!loading && hostels.length === 0 && <p className="text-sm text-gray-400">No hostels listed yet.</p>}
           <div className="flex gap-4 overflow-x-auto hide-scrollbar pb-2">
-            {hostels.slice(0, 4).map(h => (
+            {hostels.slice(0, 10).map(h => (
               <Link key={h.id} to={`/hostels/${h.id}`}
                 className="bg-white rounded-2xl overflow-hidden shadow-card hover:shadow-hover transition-all duration-300 hover:-translate-y-1 border border-gray-50 min-w-[220px] shrink-0">
                 <div className="relative h-32">

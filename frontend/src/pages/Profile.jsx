@@ -243,6 +243,32 @@ export default function Profile() {
                   </p>
               }
             </div>
+            <div>
+              <label className="block text-xs font-medium text-gray-500 mb-1">Preferred Area / Locality</label>
+              {editMode
+                ? <input type="text" value={d.area || ''} onChange={setDN('area')}
+                    placeholder="e.g. North Campus, Kamla Nagar"
+                    className="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm outline-none focus:border-primary" />
+                : <p onClick={() => setEditMode(true)} className={`text-sm font-medium py-2 ${d.area ? 'text-navy' : 'text-gray-400 cursor-pointer hover:text-primary'}`}>
+                    {d.area || 'Click to add area'}
+                  </p>
+              }
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-gray-500 mb-2">Preferred Floor</label>
+              <div className="flex flex-wrap gap-2">
+                {editMode ? (
+                  ['Any Floor', 'Ground', '1st Floor', '2nd Floor', '3rd+ Floor'].map(fl => (
+                    <button key={fl} type="button" onClick={() => setD('floor', fl)}
+                      className={`text-xs px-3 py-1.5 rounded-full border transition-all ${d.floor===fl ? 'bg-primary text-white border-primary' : 'border-gray-200 text-gray-600 hover:border-primary'}`}>{fl}</button>
+                  ))
+                ) : d.floor ? (
+                  <span className="text-xs px-3 py-1.5 rounded-full bg-secondary text-primary border border-primary/20">{d.floor}</span>
+                ) : (
+                  <button type="button" onClick={() => setEditMode(true)} className="text-xs text-gray-400 hover:text-primary">Click to choose floor</button>
+                )}
+              </div>
+            </div>
             {/* Room Type */}
             <div className="sm:col-span-2">
               <label className="block text-xs font-medium text-gray-500 mb-2">Preferred Room Type</label>

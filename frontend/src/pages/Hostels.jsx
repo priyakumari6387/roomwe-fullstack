@@ -1,22 +1,52 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Search, SlidersHorizontal, LayoutGrid, List, MapPin, Star, X, Heart } from 'lucide-react';
+import { Search, SlidersHorizontal, LayoutGrid, List, MapPin, Star, X, Heart, Sparkles } from 'lucide-react';
 import DashboardLayout from '../components/layout/DashboardLayout';
 import useAsync from '../hooks/useAsync';
+import { useAuth } from '../context/AuthContext';
 import { hostelService, errMsg } from '../services/api';
 import { toHostel } from '../services/adapters';
 import { useSavedHostels } from '../utils/savedHostels';
 
+function computeHostelFit(h, profile) {
+  if (!profile || (!profile.city && !profile.gender && !profile.budget?.max && !profile.roomType)) return null;
+  let score = 0;
+  let total = 0;
+  if (profile.city) {
+    total += 30;
+    if (h.location.toLowerCase().includes(profile.city.toLowerCase())) score += 30;
+  }
+  if (profile.gender) {
+    total += 25;
+    if (h.gender === 'Co-ed' || h.gender.toLowerCase() === profile.gender.toLowerCase()) score += 25;
+  }
+  if (profile.budget?.max) {
+    total += 25;
+    if (h.minRent && h.minRent <= Number(profile.budget.max)) score += 25;
+  }
+  if (profile.roomType) {
+    total += 20;
+    const rtKey = profile.roomType.split(' ')[0].toLowerCase();
+    if (h.roomTypes.some(r => r.type.toLowerCase().includes(rtKey))) score += 20;
+  }
+  return total > 0 ? Math.round((score / total) * 100) : null;
+}
+
 export default function Hostels() {
   const [searchParams] = useSearchParams();
+  const { user, profile } = useAuth();
   const { data, loading, error, reload } = useAsync(
     async () => (await hostelService.list({ limit: 100 })).data.map(toHostel), []
   );
   const hostels = useMemo(() => data || [], [data]);
+  const rentSliderMax = useMemo(
+    () => Math.max(20000, ...hostels.map(h => Math.ceil((h.minRent || 0) / 5000) * 5000)),
+    [hostels]
+  );
   const [search,      setSearch]      = useState(searchParams.get('q') || '');
   const [viewMode,    setViewMode]    = useState('grid');
   const [showDrawer,  setShowDrawer]  = useState(false);
-  const [visibleCount, setVisible]    = useState(6);
+  const [visibleCount, setVisible]    = useState(24);
   const { savedIds, toggleSaved } = useSavedHostels();
 
   useEffect(() => {
@@ -24,9 +54,10 @@ export default function Hostels() {
     if (q !== null) setSearch(q);
   }, [searchParams]);
   const [filters, setFilters] = useState({
-    gender: 'All', type: 'All', maxRent: 20000,
+    gender: 'All', type: 'All', maxRent: null,
     roomTypes: [], facilities: [], sortBy: 'rating',
   });
+  const effectiveMaxRent = filters.maxRent ?? rentSliderMax;
 
   const setFilter = (k, v) => setFilters(f => ({ ...f, [k]: v }));
   const toggleArr = (k, v) => setFilters(f => ({
@@ -39,7 +70,7 @@ export default function Hostels() {
       if (q && !h.name.toLowerCase().includes(q) && !h.location.toLowerCase().includes(q) && !(h.nearestCollege || '').toLowerCase().includes(q)) return false;
       if (filters.gender !== 'All' && h.gender !== filters.gender) return false;
       if (filters.type   !== 'All' && h.type   !== filters.type)   return false;
-      if (h.minRent && h.minRent > filters.maxRent) return false;
+      if (filters.maxRent !== null && h.minRent && h.minRent > filters.maxRent) return false;
       if (filters.roomTypes.length && !filters.roomTypes.some(rt => h.roomTypes.some(r => r.type.includes(rt)))) return false;
       if (filters.facilities.length && !filters.facilities.every(f => h.facilities.includes(f))) return false;
       return true;
@@ -74,10 +105,10 @@ export default function Hostels() {
       {/* Rent slider */}
       <div>
         <h3 className="text-sm font-semibold text-navy mb-2">Max Rent</h3>
-        <input type="range" min={3000} max={20000} step={500} value={filters.maxRent}
-          onChange={e => setFilter('maxRent',+e.target.value)} className="w-full accent-primary" />
+        <input type="range" min={3000} max={rentSliderMax} step={1000} value={effectiveMaxRent}
+          onChange={e => setFilter('maxRent', +e.target.value >= rentSliderMax ? null : +e.target.value)} className="w-full accent-primary" />
         <div className="flex justify-between text-xs text-gray-500 mt-1">
-          <span>₹3k</span><span className="font-semibold text-primary">₹{filters.maxRent.toLocaleString()}</span><span>₹20k</span>
+          <span>₹3k</span><span className="font-semibold text-primary">{filters.maxRent === null ? 'Any' : `₹${effectiveMaxRent.toLocaleString()}`}</span><span>₹{Math.round(rentSliderMax / 1000)}k</span>
         </div>
       </div>
       {/* Room types */}
@@ -163,16 +194,32 @@ export default function Hostels() {
                 <MapPin className="w-16 h-16 text-gray-200 mx-auto mb-4" />
                 <h3 className="font-semibold text-navy text-lg mb-2">No hostels found</h3>
                 <p className="text-gray-400 text-sm">Try different filters or search terms</p>
-                <button onClick={() => { setSearch(''); setFilters({gender:'All',type:'All',maxRent:20000,roomTypes:[],facilities:[],sortBy:'rating'}); }}
+                <button onClick={() => { setSearch(''); setFilters({gender:'All',type:'All',maxRent:null,roomTypes:[],facilities:[],sortBy:'rating'}); }}
                   className="mt-4 text-primary font-medium text-sm border border-primary px-4 py-2 rounded-xl hover:bg-secondary">Reset</button>
               </div>
             ) : viewMode === 'grid' ? (
               <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-5">
-                {visible.map(h => <HostelGridCard key={h.id} hostel={h} saved={savedIds.has(h.id)} onToggleSave={() => toggleSaved(h.id)} />)}
+                {visible.map(h => (
+                  <HostelGridCard
+                    key={h.id}
+                    hostel={h}
+                    fit={user?.role === 'STUDENT' ? computeHostelFit(h, profile) : null}
+                    saved={savedIds.has(h.id)}
+                    onToggleSave={() => toggleSaved(h.id)}
+                  />
+                ))}
               </div>
             ) : (
               <div className="space-y-4">
-                {visible.map(h => <HostelListCard key={h.id} hostel={h} saved={savedIds.has(h.id)} onToggleSave={() => toggleSaved(h.id)} />)}
+                {visible.map(h => (
+                  <HostelListCard
+                    key={h.id}
+                    hostel={h}
+                    fit={user?.role === 'STUDENT' ? computeHostelFit(h, profile) : null}
+                    saved={savedIds.has(h.id)}
+                    onToggleSave={() => toggleSaved(h.id)}
+                  />
+                ))}
               </div>
             )}
 
@@ -206,15 +253,20 @@ export default function Hostels() {
   );
 }
 
-function HostelGridCard({ hostel: h, saved, onToggleSave }) {
+function HostelGridCard({ hostel: h, fit, saved, onToggleSave }) {
   const minRent = h.minRent;
   return (
     <div className="bg-white rounded-2xl overflow-hidden shadow-card hover:shadow-hover transition-all duration-300 hover:-translate-y-1 border border-gray-50">
       <div className="relative h-48">
         <img src={h.images[0]} alt={h.name} className="w-full h-full object-cover" />
-        <div className="absolute top-3 left-3 flex gap-2">
+        <div className="absolute top-3 left-3 flex flex-wrap gap-1.5">
           <span className="text-xs font-semibold bg-white text-navy px-2 py-1 rounded-full shadow-sm">{h.type}</span>
           {h.verified && <span className="text-xs font-semibold bg-green-500 text-white px-2 py-1 rounded-full">✓ Verified</span>}
+          {fit !== null && (
+            <span className="text-xs font-bold bg-primary text-white px-2 py-1 rounded-full flex items-center gap-1">
+              <Sparkles className="w-3 h-3" /> {fit}% Fit
+            </span>
+          )}
         </div>
         <div className="absolute top-3 right-3 flex items-center gap-1.5">
           <div className="bg-white rounded-full px-2 py-1 flex items-center gap-1 shadow-sm">
@@ -250,13 +302,18 @@ function HostelGridCard({ hostel: h, saved, onToggleSave }) {
   );
 }
 
-function HostelListCard({ hostel: h, saved, onToggleSave }) {
+function HostelListCard({ hostel: h, fit, saved, onToggleSave }) {
   const minRent = h.minRent;
   return (
     <div className="bg-white rounded-2xl overflow-hidden shadow-card hover:shadow-hover transition-all duration-300 border border-gray-50 flex">
       <div className="relative w-44 shrink-0">
         <img src={h.images[0]} alt={h.name} className="w-full h-full object-cover" />
         {h.verified && <span className="absolute top-2 left-2 text-xs font-semibold bg-green-500 text-white px-2 py-0.5 rounded-full">✓ Verified</span>}
+        {fit !== null && (
+          <span className="absolute bottom-2 left-2 text-[11px] font-bold bg-primary text-white px-2 py-0.5 rounded-full flex items-center gap-1">
+            <Sparkles className="w-3 h-3" /> {fit}% Fit
+          </span>
+        )}
         <button
           type="button"
           onClick={onToggleSave}

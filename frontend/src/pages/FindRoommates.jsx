@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Search, SlidersHorizontal, X, Users, IndianRupee, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Search, SlidersHorizontal, X, Users, IndianRupee, CheckCircle2, AlertCircle, Sparkles } from 'lucide-react';
 import { lifestyleTagColors } from '../data/tagColors';
 import DashboardLayout from '../components/layout/DashboardLayout';
 import useAsync from '../hooks/useAsync';
@@ -15,6 +15,7 @@ async function loadRoommates() {
   ]);
   return {
     roommates: (recs.data || []).map(toRoommate),
+    needsOwnPreferences: Boolean(recs.needsOwnPreferences),
     requested: (outgoing.data || []).map((r) => r.receiver?.id).filter(Boolean),
     matched: (mutual.data || []).map((m) => m.roommate?.id).filter(Boolean),
   };
@@ -45,6 +46,7 @@ export default function FindRoommates() {
   const requested = useMemo(() => new Set([...(data?.requested || []), ...sentNow]), [data, sentNow]);
   const matched = useMemo(() => new Set(data?.matched || []), [data]);
   const needsProfile = error?.response?.status === 400;
+  const needsOwnPreferences = Boolean(data?.needsOwnPreferences);
 
   const setFilter = (k, v) => setFilters(f => ({ ...f, [k]: v }));
 
@@ -141,6 +143,17 @@ export default function FindRoommates() {
           <p className="text-gray-500 text-sm">See real registered students, check whether you match, and send a request</p>
         </div>
 
+        {needsOwnPreferences && (
+          <div className="mb-5 bg-secondary border border-primary/20 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-xs sm:text-sm text-navy">
+              <strong className="text-primary">Complete your profile &amp; room preferences</strong> so our AI can calculate your exact compatibility % with these students.
+            </p>
+            <Link to="/profile" className="px-4 py-2 rounded-xl bg-primary text-white text-xs font-bold hover:bg-primary-600 transition-colors shrink-0">
+              Complete Profile
+            </Link>
+          </div>
+        )}
+
         {/* ── Match status tabs ─────────────────── */}
         <div className="flex gap-2 mb-5 overflow-x-auto hide-scrollbar">
           {[
@@ -232,10 +245,11 @@ export default function FindRoommates() {
                     <div className="relative h-48 overflow-hidden">
                       <img src={r.photo} alt={r.name} className="w-full h-full object-cover" />
                       <div className="absolute inset-0 bg-gradient-to-t from-navy/60 to-transparent" />
-                      <div className={`absolute top-3 right-3 text-white text-xs font-black px-2.5 py-1 rounded-full ${
+                      <div className={`absolute top-3 right-3 text-white text-xs font-black px-2.5 py-1 rounded-full flex items-center gap-1 ${
                         r.profileIncomplete ? 'bg-gray-600' : r.hardFilterPassed ? 'bg-primary' : 'bg-amber-600'
                       }`}>
-                        {r.profileIncomplete ? 'Pending Prefs' : `${r.compatibility}% Match`}
+                        {!r.profileIncomplete && <Sparkles className="w-3 h-3" />}
+                        {r.profileIncomplete ? 'Pending Prefs' : `${r.isMlScored ? 'AI ' : ''}${r.compatibility}% Match`}
                       </div>
                       {r.hardFilterPassed && !r.profileIncomplete ? (
                         <div className="absolute top-3 left-3 bg-green-500 text-white text-xs font-semibold px-2.5 py-0.5 rounded-full flex items-center gap-1">
@@ -284,6 +298,24 @@ export default function FindRoommates() {
                         </span>
                       </div>
 
+                      {!r.profileIncomplete && (
+                        <div className="mb-3 bg-secondary/40 rounded-xl p-2.5">
+                          <div className="flex items-center justify-between text-xs mb-1">
+                            <span className="font-semibold text-navy flex items-center gap-1">
+                              <Sparkles className="w-3.5 h-3.5 text-primary" />
+                              {r.isMlScored ? 'AI Match Prediction' : 'Compatibility Score'}
+                            </span>
+                            <span className="font-black text-primary">{r.compatibility}%</span>
+                          </div>
+                          <div className="h-1.5 bg-white rounded-full overflow-hidden">
+                            <div
+                              className={`h-full rounded-full transition-all ${r.hardFilterPassed ? 'bg-primary' : 'bg-amber-500'}`}
+                              style={{ width: `${Math.min(100, Math.max(0, r.compatibility))}%` }}
+                            />
+                          </div>
+                        </div>
+                      )}
+
                       {!r.hardFilterPassed && r.mismatchReasons.length > 0 && (
                         <p className="text-xs text-red-600 bg-red-50 rounded-lg px-2.5 py-1.5 mb-3 line-clamp-2">
                           {r.mismatchReasons[0]}
@@ -322,6 +354,26 @@ export default function FindRoommates() {
                             <p><span className="text-gray-400">Cleanliness:</span> {r.cleanliness || '—'}</p>
                             <p><span className="text-gray-400">Social:</span> {r.socialLevel || '—'}</p>
                           </div>
+                          {r.breakdown && Object.keys(r.breakdown).length > 0 && (
+                            <div className="bg-gray-50 rounded-xl p-2.5 space-y-1.5">
+                              <p className="font-semibold text-navy text-[11px]">AI Score Breakdown</p>
+                              {[
+                                ['Room Type', r.breakdown.roomPreference, 20],
+                                ['Sleep Schedule', r.breakdown.sleepSchedule, 15],
+                                ['Food', r.breakdown.foodPreference, 10],
+                                ['Location', r.breakdown.location, 10],
+                                ['Budget', r.breakdown.budget, 10],
+                                ['Lifestyle', r.breakdown.lifestyle, 10],
+                                ['Cleanliness', r.breakdown.cleanliness, 10],
+                                ['Interests', r.breakdown.interests, 5],
+                              ].map(([label, val, max]) => (
+                                <div key={label} className="flex items-center justify-between text-[11px] text-gray-600">
+                                  <span>{label}</span>
+                                  <span className="font-semibold text-navy">{val ?? 0}/{max}</span>
+                                </div>
+                              ))}
+                            </div>
+                          )}
                           {r.matchedReasons.length > 0 && (
                             <ul className="space-y-1 text-green-600">
                               {r.matchedReasons.map(m => <li key={m}>✓ {m}</li>)}
